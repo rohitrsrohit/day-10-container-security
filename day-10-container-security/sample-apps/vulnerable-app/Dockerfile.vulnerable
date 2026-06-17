@@ -1,0 +1,28 @@
+# =============================================================================
+# VULNERABLE Dockerfile — What NOT to do
+# Day 10 — Container Security Hardening
+# Each line has a comment showing what's wrong
+# =============================================================================
+
+FROM ubuntu:latest             # BAD: unpinned tag — build is not reproducible
+                               # BAD: ubuntu is a heavy base, attack surface is huge
+
+# BAD: running everything as root (default)
+# BAD: installing unnecessary tools (curl, wget, git)
+RUN apt-get update && apt-get install -y curl wget git vim python3 nodejs npm
+
+# BAD: hardcoded secrets in Dockerfile (will appear in `docker history`)
+ENV DB_PASSWORD=supersecret123
+ENV API_KEY=sk-12345abcdef
+ENV AWS_SECRET_KEY=AKIAIOSFODNN7EXAMPLE
+
+# BAD: copying entire project including .git, node_modules, .env
+COPY . .
+
+# BAD: running as root
+# BAD: no health check
+# BAD: exposing privileged port (<1024)
+EXPOSE 80
+
+# BAD: using shell form (SIGTERM won't reach the process)
+CMD python3 app.py

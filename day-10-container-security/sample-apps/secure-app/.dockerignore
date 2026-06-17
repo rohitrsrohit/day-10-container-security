@@ -1,0 +1,13 @@
+# GOOD: .dockerignore prevents leaking sensitive files into image
+.git
+.gitignore
+.env
+.env.*
+*.md
+tests/
+coverage/
+node_modules/
+npm-debug.log
+Dockerfile*
+docker-compose*
+.DS_Store

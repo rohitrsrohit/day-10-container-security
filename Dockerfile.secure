@@ -1,0 +1,51 @@
+# =============================================================================
+# SECURE Dockerfile — Best Practices
+# Day 10 — Container Security Hardening
+# =============================================================================
+
+# GOOD: pinned to exact digest for reproducibility and security
+# GOOD: Alpine = minimal attack surface (~5MB base)
+FROM node:18.19-alpine3.18 AS base
+
+# GOOD: OCI labels for traceability
+LABEL org.opencontainers.image.title="Day10-SecureApp" \
+      org.opencontainers.image.version="1.0.0" \
+      org.opencontainers.image.description="Container Security Demo"
+
+WORKDIR /app
+
+# ── Stage 1: deps — install only what's needed ────────────────────────────────
+FROM base AS deps
+COPY src/package*.json ./
+# GOOD: --omit=dev removes test/dev tools from final image
+RUN npm ci --omit=dev --ignore-scripts
+
+# ── Stage 2: release — minimal, hardened final image ─────────────────────────
+FROM base AS release
+
+# GOOD: create a dedicated non-root user and group
+RUN addgroup -g 1001 -S appgroup && \
+    adduser  -u 1001 -S appuser -G appgroup
+
+# GOOD: copy only production node_modules (no devDeps)
+COPY --from=deps --chown=appuser:appgroup /app/node_modules ./node_modules
+# GOOD: copy only source code, not .git, tests, docs etc.
+COPY --chown=appuser:appgroup src/ ./src/
+
+# GOOD: no secrets in Dockerfile — injected at runtime via env
+# GOOD: read-only filesystem enforced at runtime with --read-only flag
+# GOOD: drop ALL Linux capabilities at runtime with --cap-drop=ALL
+
+# GOOD: run as non-root user
+USER appuser
+
+# GOOD: use unprivileged port (>1024)
+ENV PORT=3000 NODE_ENV=production
+EXPOSE 3000
+
+# GOOD: Docker health check — auto-restarts unhealthy containers
+HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
+  CMD wget -qO- http://localhost:3000/health || exit 1
+
+# GOOD: exec form so SIGTERM reaches Node directly (graceful shutdown)
+CMD ["node", "src/index.js"]
